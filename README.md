@@ -5,33 +5,44 @@ Unofficial **armhf (armv7l, 32-bit ARM hard-float)** build of the Wazuh Agent
 
 Wazuh 5.0.0 upstream publishes amd64 and aarch64 packages, but no 32-bit ARM
 package. This repository builds the agent from the official Wazuh source at
-tag `v5.0.0` (commit `d474bba8f861e9f290fb032625ef4ad96898525a`), natively inside
-a Debian 13 armhf container, using the upstream Debian packaging adapted for
-armhf.
+tag `v5.0.0` (commit `d474bba8f861e9f290fb032625ef4ad96898525a`), natively
+inside a Debian 13 armhf container, using the upstream Debian packaging
+adapted for armhf.
 
-## Download and install
+Download page: <https://mpavleski.github.io/wazuh-agent-armhf/>
 
-Get the package from the
-[GitHub Releases](https://github.com/MPavleski/wazuh-agent-armhf/releases) page
-(or the workflow artifact):
+## Requirements
+
+- Debian 13 (trixie) or Raspberry Pi OS / Raspbian 13, **armhf / armv7l**
+  (32-bit hard-float userland), e.g. Raspberry Pi 2 or newer, including
+  Pi Zero 2 W. It does **not** run on ARMv6 devices (Raspberry Pi 1 / Pi
+  Zero 1st gen).
+- A Wazuh 5.0 manager (the agent enrols over HTTPS, port 1517).
+
+## Install
+
+The package is published as a direct `.deb` download on the
+[GitHub Pages site](https://mpavleski.github.io/wazuh-agent-armhf/) and
+attached to the
+[GitHub Releases](https://github.com/MPavleski/wazuh-agent-armhf/releases)
+page. It is **not** an apt repository — there is no `deb` entry to add to
+`/etc/apt/sources.list.d/`.
+
+### 1. Download
 
 ```bash
-sudo apt-get update
-sudo apt-get install ./wazuh-agent_5.0.0-1_armhf.deb
+cd /tmp
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent-armhf.asc
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/SHA256SUMS
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/SHA256SUMS.sig
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent_5.0.0-1_armhf.deb
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent_5.0.0-1_armhf.deb.sig
 ```
 
-The package installs under `/var/ossec` and targets Debian 13 / Raspbian 13
-(trixie) **armhf / armv7l** (32-bit hard-float userland), e.g. Raspberry Pi 2
-or newer, including Pi Zero 2 W, running 32-bit Raspberry Pi OS 13. It uses
-ARMv7 instructions (matching Debian armhf and the upstream arm32 `libbpf`
-artifact) and does not run on ARMv6 Raspberry Pi 1 / Pi Zero (1st gen).
+### 2. Verify the download
 
-### Verify the download
-
-Each release includes a detached GPG signature (`.sig`), `SHA256SUMS` and the
-public key `wazuh-agent-armhf.asc`. Packages are signed with the dedicated
-Wazuh Agent armhf signing key (fingerprint
-`0676DF778507EEFC882DF4F4954E3F32A867986B`):
+Packages are signed with the dedicated Wazuh Agent armhf signing key
+(fingerprint `0676DF778507EEFC882DF4F4954E3F32A867986B`):
 
 ```bash
 gpg --import wazuh-agent-armhf.asc
@@ -40,22 +51,38 @@ sha256sum -c SHA256SUMS
 gpg --verify wazuh-agent_5.0.0-1_armhf.deb.sig wazuh-agent_5.0.0-1_armhf.deb
 ```
 
-A 5.0 agent requires a **Wazuh 5.0 manager** (HTTPS on port 1517):
+Do not install if any verification step fails.
+
+### 3. Install
+
+```bash
+sudo apt-get update
+sudo apt-get install ./wazuh-agent_5.0.0-1_armhf.deb
+```
+
+This pulls in the package dependencies (`libc6`, `libelf1t64 | libelf1`,
+`zlib1g`, `procps`) and installs the agent under `/var/ossec`.
+
+### 4. Configure and start
+
+A 5.0 agent requires a **Wazuh 5.0 manager**:
 
 1. Edit `/var/ossec/etc/ossec.conf` and set the manager endpoint in
    `<agent><manager><endpoint>` (replace `MANAGER_IP`).
-2. Mint an enrollment token on the manager and write it on the agent **before**
-   the first start:
+2. Mint an enrollment token on the manager and write it on the agent
+   **before** the first start:
 
    ```bash
    sudo sh -c "echo '<token>' > /var/ossec/etc/enrollment_token"
    sudo chown root:root /var/ossec/etc/enrollment_token
    sudo chmod 600 /var/ossec/etc/enrollment_token
    ```
+
 3. Start and enable the service:
 
    ```bash
    sudo systemctl enable --now wazuh-agent
+   sudo systemctl status wazuh-agent
    ```
 
 Check the installed version and architecture:
@@ -64,7 +91,21 @@ Check the installed version and architecture:
 dpkg -s wazuh-agent | grep -E '^(Version|Architecture):'
 ```
 
-## Build
+Logs are in `/var/ossec/logs/ossec.log`.
+
+## Upgrade and removal
+
+Back up `/var/ossec/etc` before upgrading from a 4.x agent — the upstream
+maintainer scripts include 4.x-to-5.0 migration handling, but a backup is
+cheap insurance. To upgrade, download the newer `.deb` as above and install
+it the same way; `apt` will replace the previous package.
+
+```bash
+sudo apt-get remove wazuh-agent   # remove the package
+sudo apt-get purge wazuh-agent    # also remove its configuration
+```
+
+## Build from source
 
 Requirements on the build host:
 
@@ -100,7 +141,10 @@ Useful options:
 ./scripts/smoke-test.sh               # install package in a clean Debian 13 armhf container
 ```
 
-## How it is built
+Local `./build.sh` runs produce **unsigned** packages. Signing happens only
+in GitHub Actions.
+
+## How it is built and published
 
 - **Base:** Debian 13 (trixie) `armhf` container, matching the target
   Raspbian 13 userland and glibc.
@@ -114,15 +158,13 @@ Useful options:
   The upstream `libbpf-bootstrap` arm32 artifact is used for the eBPF whodata
   module (preinstalled libraries are verified after packaging).
 - **CI:** `.github/workflows/build.yml` runs the same `./build.sh` on GitHub
-  Actions under QEMU arm emulation. Pushing a `v*` tag signs the packages and
-  publishes a GitHub release with the `.deb`, `.sig` files, `SHA256SUMS` and
-  `wazuh-agent-armhf.asc`.
-- **Signing:** local `./build.sh` runs produce unsigned packages. Signing runs
-  only in GitHub Actions (the `sign` job, using environment `signing`) and
-  requires environment secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`
-  and `GPG_KEY_ID` for this repository's dedicated key. It refuses to sign if
-  the imported key's fingerprint is not
-  `0676DF778507EEFC882DF4F4954E3F32A867986B`.
+  Actions under QEMU arm emulation. Pushing a `v*` tag signs the packages,
+  publishes a GitHub release, and deploys the signed files (`.deb`, `.sig`,
+  `SHA256SUMS`, `wazuh-agent-armhf.asc`, `index.html`) to GitHub Pages.
+- **Signing:** the `sign` job (environment `signing`) requires environment
+  secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` and `GPG_KEY_ID` for this
+  repository's dedicated key. It refuses to sign if the imported key's
+  fingerprint is not `0676DF778507EEFC882DF4F4954E3F32A867986B`.
 
 ## Notes
 
@@ -131,7 +173,4 @@ Useful options:
   documentation.
 - The package installs the agent to `/var/ossec` and includes the upstream
   systemd unit `wazuh-agent.service`.
-- If you previously ran a 4.x package, back up `/var/ossec/etc` before
-  upgrading; the upstream maintainer scripts include 4.x-to-5.0 migration
-  handling.
 - `wazuh-agent` conflicts with `wazuh-manager`, matching upstream packaging.

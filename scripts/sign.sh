@@ -79,4 +79,47 @@ for deb in "${debs[@]}"; do
 done
 rm -rf "$CHECKHOME"
 
+echo '==> Writing index page'
+{
+  cat <<HTML
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Wazuh Agent ${WAZUH_VERSION}-${PKG_REVISION} for armhf</title></head>
+<body>
+<h1>Wazuh Agent ${WAZUH_VERSION}-${PKG_REVISION} for armhf (Debian 13)</h1>
+<p>Unofficial armhf (armv7l) build of the Wazuh Agent ${WAZUH_VERSION} for
+Debian 13 / Raspbian 13 (trixie), built from upstream Wazuh ${WAZUH_TAG}
+(commit ${WAZUH_COMMIT}). This is a direct .deb download, not an apt
+repository. The same files are also attached to the
+<a href="https://github.com/MPavleski/wazuh-agent-armhf/releases">GitHub release</a>.</p>
+<h2>Download</h2>
+<ul>
+HTML
+  for deb in "${debs[@]}"; do
+    printf '<li><a href="%s">%s</a></li>\n' "$(basename "$deb")" "$(basename "$deb")"
+  done
+  cat <<HTML
+<li><a href="SHA256SUMS">SHA256SUMS</a></li>
+<li><a href="SHA256SUMS.sig">SHA256SUMS.sig</a></li>
+<li><a href="wazuh-agent-armhf.asc">wazuh-agent-armhf.asc</a> (public signing key)</li>
+</ul>
+<h2>Install</h2>
+<pre>curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent-armhf.asc
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/SHA256SUMS
+curl -LO https://mpavleski.github.io/wazuh-agent-armhf/SHA256SUMS.sig
+gpg --import wazuh-agent-armhf.asc
+gpg --verify SHA256SUMS.sig SHA256SUMS
+sudo apt-get update
+sudo apt-get install ./wazuh-agent_${WAZUH_VERSION}-${PKG_REVISION}_armhf.deb</pre>
+<p>Key fingerprint: <code>${fpr}</code></p>
+<p>See the <a href="https://github.com/MPavleski/wazuh-agent-armhf">repository README</a>
+for verification, manager configuration and enrollment.</p>
+</body>
+</html>
+HTML
+} > "$DIST_DIR/index.html"
+
+touch "$DIST_DIR/.nojekyll"
+chmod -R a+rX "$DIST_DIR"
+
 echo "Key fingerprint: $fpr"

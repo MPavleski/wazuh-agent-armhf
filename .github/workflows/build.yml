@@ -140,3 +140,33 @@ jobs:
           Packages, SHA256SUMS and SHA256SUMS.sig are signed with the dedicated Wazuh Agent armhf signing key (fingerprint ${REPO_GPG_FINGERPRINT}); public key: wazuh-agent-armhf.asc."
           fi
           gh release upload "$tag" dist/* -R "$GITHUB_REPOSITORY" --clobber
+
+  pages:
+    if: startsWith(github.ref, 'refs/tags/v') && needs.sign.outputs.signed == 'true'
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download signed package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wazuh-agent-armhf-signed
+          path: dist
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
