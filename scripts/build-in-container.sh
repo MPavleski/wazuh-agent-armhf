@@ -56,6 +56,11 @@ head -n1 "$SRC/debian/changelog"
 sed -i "s:^export JOBS=.*:export JOBS=\"${JOBS}\":" "$SRC/debian/rules"
 
 cd "$SRC"
+# Pin indexer-template downloads to the release tag (see debian/rules):
+# wazuh-indexer-plugins has no refs/heads/<version> branch, and its main
+# templates differ from the release, so the unpinned fallback is wrong.
+export GIT_REFS="refs/tags/v${WAZUH_VERSION}"
+
 echo "==> Building binary package with dpkg-buildpackage"
 dpkg-buildpackage -b -uc -us -nc
 

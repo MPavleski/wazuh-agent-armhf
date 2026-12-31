@@ -38,8 +38,10 @@ override_dh_install:
 
 	rm -rf $(INSTALLATION_DIR)/
 
-	# Build the binaries
-	make -C src deps TARGET=agent
+	# Build the binaries. Pin indexer-template downloads to the release tag:
+	# upstream has no refs/heads/<version> branch in wazuh-indexer-plugins,
+	# and falling back to main ships templates from a newer release.
+	make -C src deps TARGET=agent GIT_REFS="refs/tags/v$(shell sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' VERSION.json | head -n1)"
 	make -j$(JOBS) -C src/ TARGET=agent USE_SELINUX=yes DEBUG=$(DEBUG_ENABLED)
 
 	USER_LANGUAGE="en" \

@@ -38,3 +38,8 @@ for Debian 13 / Raspbian 13 (trixie).
   `scripts/sign.sh` refuses keys whose fingerprint is not
   `REPO_GPG_FINGERPRINT` (`0676DF778507EEFC882DF4F4954E3F32A867986B`).
 - Release tags are `v<WAZUH_VERSION>-<PKG_REVISION>` (currently `v5.0.0-1`).
+- `make deps` must be pinned to `GIT_REFS=refs/tags/v<WAZUH_VERSION>`: upstream
+  `wazuh-indexer-plugins` has no `refs/heads/<version>` branch (404s), and its
+  `main` templates differ from the release, so the unpinned fallback ships
+  wrong indexer templates. The pin is set in `debian/rules` and
+  `scripts/build-in-container.sh`.
