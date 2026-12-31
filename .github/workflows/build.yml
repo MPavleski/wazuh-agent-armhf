@@ -1,0 +1,142 @@
+name: build-wazuh-agent-armhf
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU (arm)
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
+      - name: Build armhf Debian package
+        run: ./build.sh
+
+      - name: Smoke-test package install
+        run: ./scripts/smoke-test.sh
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wazuh-agent-armhf
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  sign:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: signing
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wazuh-agent-armhf
+          path: dist
+
+      - name: Sign packages with the ArchPackages repository key
+        id: sign
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+          GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=versions.env
+          source versions.env
+
+          if [[ -z "${GPG_PRIVATE_KEY}" || -z "${GPG_PASSPHRASE}" || -z "${GPG_KEY_ID}" ]]; then
+            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              echo "error: set repository secrets GPG_PRIVATE_KEY, GPG_PASSPHRASE and GPG_KEY_ID (same values as the archrepo signing environment) before pushing a release tag." >&2
+              exit 1
+            fi
+            echo "::warning::GPG signing secrets are not configured; packages are unsigned. Set GPG_PRIVATE_KEY, GPG_PASSPHRASE and GPG_KEY_ID to sign GitHub Actions builds."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ./scripts/sign.sh dist
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload signed package artifact
+        if: steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wazuh-agent-armhf-signed
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, sign]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download signed package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wazuh-agent-armhf-signed
+          path: dist
+
+      - name: Verify signatures before publishing
+        run: |
+          set -euo pipefail
+          (cd dist && sha256sum -c SHA256SUMS)
+          shopt -s nullglob
+          sigs=(dist/*.sig)
+          if ((${#sigs[@]} == 0)); then
+            echo "error: no signatures found" >&2
+            exit 1
+          fi
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --quiet --import dist/archpackages.asc
+          for sig in "${sigs[@]}"; do
+            gpg --batch --verify "$sig" "${sig%.sig}"
+          done
+
+      - name: Create or update GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # shellcheck source=versions.env
+          source versions.env
+          tag="${GITHUB_REF_NAME}"
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" \
+              --title "Wazuh Agent ${WAZUH_VERSION}-${PKG_REVISION} for armhf (Debian 13)" \
+              --notes "Unofficial Wazuh Agent ${WAZUH_VERSION} armhf build for Debian 13 / Raspbian 13 (trixie). Built from upstream Wazuh ${WAZUH_TAG} (${WAZUH_COMMIT}) using the upstream Debian packaging adapted for armhf.
+
+          Packages, SHA256SUMS and SHA256SUMS.sig are signed with the ArchPackages repository key (fingerprint ${REPO_GPG_FINGERPRINT}); public key: archpackages.asc."
+          fi
+          gh release upload "$tag" dist/* -R "$GITHUB_REPOSITORY" --clobber
