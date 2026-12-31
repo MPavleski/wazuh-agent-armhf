@@ -21,14 +21,46 @@ Download page: <https://mpavleski.github.io/wazuh-agent-armhf/>
 
 ## Install
 
-The package is published as a direct `.deb` download on the
-[GitHub Pages site](https://mpavleski.github.io/wazuh-agent-armhf/) and
-attached to the
+The package is published as a flat apt repository on the
+[GitHub Pages site](https://mpavleski.github.io/wazuh-agent-armhf/) and as
+direct `.deb` downloads attached to the
 [GitHub Releases](https://github.com/MPavleski/wazuh-agent-armhf/releases)
-page. It is **not** an apt repository — there is no `deb` entry to add to
-`/etc/apt/sources.list.d/`.
+page.
 
-### 1. Download
+### Install via the apt repository (recommended)
+
+The repository's `Release` file is signed with the dedicated Wazuh Agent
+armhf signing key (fingerprint
+`0676DF778507EEFC882DF4F4954E3F32A867986B`). Install the public key as a
+trusted keyring first, then add the repository:
+
+```bash
+# 1. Download the public key and check its fingerprint before trusting it.
+curl -fsSL -o /tmp/wazuh-agent-armhf.asc \
+  https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent-armhf.asc
+gpg --show-keys /tmp/wazuh-agent-armhf.asc
+#    Expected fingerprint:
+#    0676 DF77 8507 EEFC 882D  F4F4 954E 3F32 A867 986B
+
+# 2. Install it as a local keyring and trust it with signed-by.
+sudo gpg --dearmor --yes -o /usr/share/keyrings/wazuh-agent-armhf.gpg \
+  /tmp/wazuh-agent-armhf.asc
+sudo chmod 644 /usr/share/keyrings/wazuh-agent-armhf.gpg
+
+# 3. Add the repository.
+echo 'deb [arch=armhf signed-by=/usr/share/keyrings/wazuh-agent-armhf.gpg] https://mpavleski.github.io/wazuh-agent-armhf/ ./' \
+  | sudo tee /etc/apt/sources.list.d/wazuh-agent-armhf.list
+
+# 4. Install.
+sudo apt-get update
+sudo apt-get install wazuh-agent
+```
+
+`apt` verifies the signed `InRelease` on every update and refuses packages
+whose hashes do not match `Packages`. Do not install if `apt-get update`
+reports a signature or hash error for this repository.
+
+### Direct .deb download (alternative)
 
 ```bash
 cd /tmp
@@ -39,10 +71,7 @@ curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent_5.0.0-1_armhf
 curl -LO https://mpavleski.github.io/wazuh-agent-armhf/wazuh-agent_5.0.0-1_armhf.deb.sig
 ```
 
-### 2. Verify the download
-
-Packages are signed with the dedicated Wazuh Agent armhf signing key
-(fingerprint `0676DF778507EEFC882DF4F4954E3F32A867986B`):
+Verify before installing:
 
 ```bash
 gpg --import wazuh-agent-armhf.asc
@@ -51,9 +80,7 @@ sha256sum -c SHA256SUMS
 gpg --verify wazuh-agent_5.0.0-1_armhf.deb.sig wazuh-agent_5.0.0-1_armhf.deb
 ```
 
-Do not install if any verification step fails.
-
-### 3. Install
+Then install:
 
 ```bash
 sudo apt-get update
@@ -63,7 +90,7 @@ sudo apt-get install ./wazuh-agent_5.0.0-1_armhf.deb
 This pulls in the package dependencies (`libc6`, `libelf1t64 | libelf1`,
 `zlib1g`, `procps`) and installs the agent under `/var/ossec`.
 
-### 4. Configure and start
+### Configure and start
 
 A 5.0 agent requires a **Wazuh 5.0 manager**:
 
@@ -160,7 +187,8 @@ in GitHub Actions.
 - **CI:** `.github/workflows/build.yml` runs the same `./build.sh` on GitHub
   Actions under QEMU arm emulation. Pushing a `v*` tag signs the packages,
   publishes a GitHub release, and deploys the signed files (`.deb`, `.sig`,
-  `SHA256SUMS`, `wazuh-agent-armhf.asc`, `index.html`) to GitHub Pages.
+  `SHA256SUMS`, `wazuh-agent-armhf.asc`, apt `Packages`/`Release`/`InRelease`
+  metadata, `index.html`) to GitHub Pages as a flat apt repository.
 - **Signing:** the `sign` job (environment `signing`) requires environment
   secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` and `GPG_KEY_ID` for this
   repository's dedicated key. It refuses to sign if the imported key's

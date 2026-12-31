@@ -57,6 +57,9 @@ jobs:
           name: wazuh-agent-armhf
           path: dist
 
+      - name: Install dpkg-scanpackages (apt repo metadata)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends dpkg-dev
+
       - name: Sign packages with the Wazuh Agent armhf signing key
         id: sign
         env:

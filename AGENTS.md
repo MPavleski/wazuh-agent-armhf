@@ -20,9 +20,10 @@ for Debian 13 / Raspbian 13 (trixie).
 - `packaging/gen_permissions.sh`: copied from upstream (required by rules).
 - `.github/workflows/build.yml`: build on `v*` tags, PRs and manual dispatch;
   sign on non-PR runs; publish a GitHub release and deploy the signed `dist/`
-  (with the `index.html` written by `scripts/sign.sh`) to GitHub Pages at
+  (with the apt `Packages`/`Release`/`InRelease` metadata and `index.html`
+  written by `scripts/sign.sh`) to GitHub Pages at
   https://mpavleski.github.io/wazuh-agent-armhf/ on `v*` tags (requires
-  signing secrets).
+  signing secrets; the `github-pages` environment must allow `v*` tags).
 
 ## Rules
 
