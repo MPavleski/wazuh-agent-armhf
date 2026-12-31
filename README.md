@@ -29,12 +29,12 @@ artifact) and does not run on ARMv6 Raspberry Pi 1 / Pi Zero (1st gen).
 ### Verify the download
 
 Each release includes a detached GPG signature (`.sig`), `SHA256SUMS` and the
-public key `archpackages.asc`. Packages are signed with the same key as the
-`ArchPackages/archrepo` packages (fingerprint
-`8BEEFC34F967EA526EA10BF06BDAEBADA35C0BDB`):
+public key `wazuh-agent-armhf.asc`. Packages are signed with the dedicated
+Wazuh Agent armhf signing key (fingerprint
+`0676DF778507EEFC882DF4F4954E3F32A867986B`):
 
 ```bash
-gpg --import archpackages.asc
+gpg --import wazuh-agent-armhf.asc
 gpg --verify SHA256SUMS.sig SHA256SUMS
 sha256sum -c SHA256SUMS
 gpg --verify wazuh-agent_5.0.0-1_armhf.deb.sig wazuh-agent_5.0.0-1_armhf.deb
@@ -116,13 +116,13 @@ Useful options:
 - **CI:** `.github/workflows/build.yml` runs the same `./build.sh` on GitHub
   Actions under QEMU arm emulation. Pushing a `v*` tag signs the packages and
   publishes a GitHub release with the `.deb`, `.sig` files, `SHA256SUMS` and
-  `archpackages.asc`.
+  `wazuh-agent-armhf.asc`.
 - **Signing:** local `./build.sh` runs produce unsigned packages. Signing runs
   only in GitHub Actions (the `sign` job, using environment `signing`) and
-  requires repository/environment secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`
-  and `GPG_KEY_ID` (same values as the `ArchPackages/archrepo` `signing`
-  environment). It refuses to sign if the imported key's fingerprint is not
-  `8BEEFC34F967EA526EA10BF06BDAEBADA35C0BDB`.
+  requires environment secrets `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`
+  and `GPG_KEY_ID` for this repository's dedicated key. It refuses to sign if
+  the imported key's fingerprint is not
+  `0676DF778507EEFC882DF4F4954E3F32A867986B`.
 
 ## Notes
 

@@ -57,7 +57,7 @@ jobs:
           name: wazuh-agent-armhf
           path: dist
 
-      - name: Sign packages with the ArchPackages repository key
+      - name: Sign packages with the Wazuh Agent armhf signing key
         id: sign
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -70,7 +70,7 @@ jobs:
 
           if [[ -z "${GPG_PRIVATE_KEY}" || -z "${GPG_PASSPHRASE}" || -z "${GPG_KEY_ID}" ]]; then
             if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-              echo "error: set repository secrets GPG_PRIVATE_KEY, GPG_PASSPHRASE and GPG_KEY_ID (same values as the archrepo signing environment) before pushing a release tag." >&2
+              echo "error: set environment secrets GPG_PRIVATE_KEY, GPG_PASSPHRASE and GPG_KEY_ID for the signing environment before pushing a release tag." >&2
               exit 1
             fi
             echo "::warning::GPG signing secrets are not configured; packages are unsigned. Set GPG_PRIVATE_KEY, GPG_PASSPHRASE and GPG_KEY_ID to sign GitHub Actions builds."
@@ -119,7 +119,7 @@ jobs:
           export GNUPGHOME="$(mktemp -d)"
           chmod 700 "$GNUPGHOME"
           trap 'rm -rf "$GNUPGHOME"' EXIT
-          gpg --batch --quiet --import dist/archpackages.asc
+          gpg --batch --quiet --import dist/wazuh-agent-armhf.asc
           for sig in "${sigs[@]}"; do
             gpg --batch --verify "$sig" "${sig%.sig}"
           done
@@ -137,6 +137,6 @@ jobs:
               --title "Wazuh Agent ${WAZUH_VERSION}-${PKG_REVISION} for armhf (Debian 13)" \
               --notes "Unofficial Wazuh Agent ${WAZUH_VERSION} armhf build for Debian 13 / Raspbian 13 (trixie). Built from upstream Wazuh ${WAZUH_TAG} (${WAZUH_COMMIT}) using the upstream Debian packaging adapted for armhf.
 
-          Packages, SHA256SUMS and SHA256SUMS.sig are signed with the ArchPackages repository key (fingerprint ${REPO_GPG_FINGERPRINT}); public key: archpackages.asc."
+          Packages, SHA256SUMS and SHA256SUMS.sig are signed with the dedicated Wazuh Agent armhf signing key (fingerprint ${REPO_GPG_FINGERPRINT}); public key: wazuh-agent-armhf.asc."
           fi
           gh release upload "$tag" dist/* -R "$GITHUB_REPOSITORY" --clobber

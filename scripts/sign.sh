@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sign the built .deb files and SHA256SUMS with the ArchPackages repository key.
+# Sign the built .deb files and SHA256SUMS with the dedicated Wazuh Agent armhf key.
 # Runs during GitHub Actions execution; secrets are provided via environment:
 #   GPG_PRIVATE_KEY, GPG_PASSPHRASE, GPG_KEY_ID
 set -euo pipefail
@@ -33,7 +33,7 @@ if [[ -z "$fpr" ]]; then
   exit 1
 fi
 if [[ "$fpr" != "$REPO_GPG_FINGERPRINT" ]]; then
-  echo "error: secret key fingerprint $fpr does not match the ArchPackages key $REPO_GPG_FINGERPRINT" >&2
+  echo "error: secret key fingerprint $fpr does not match the Wazuh Agent armhf key $REPO_GPG_FINGERPRINT" >&2
   exit 1
 fi
 
@@ -61,10 +61,10 @@ sign_file "$DIST_DIR/SHA256SUMS"
 gpg --batch --yes --pinentry-mode loopback \
   --passphrase "$GPG_PASSPHRASE" \
   --local-user "$fpr" \
-  --armor --export "$fpr" > "$DIST_DIR/archpackages.asc"
+  --armor --export "$fpr" > "$DIST_DIR/wazuh-agent-armhf.asc"
 
-if ! grep -q '^-----BEGIN PGP PUBLIC KEY BLOCK-----$' "$DIST_DIR/archpackages.asc" \
-   || grep -q 'PRIVATE KEY' "$DIST_DIR/archpackages.asc"; then
+if ! grep -q '^-----BEGIN PGP PUBLIC KEY BLOCK-----$' "$DIST_DIR/wazuh-agent-armhf.asc" \
+   || grep -q 'PRIVATE KEY' "$DIST_DIR/wazuh-agent-armhf.asc"; then
   echo "error: refusing to publish invalid public key file" >&2
   exit 1
 fi
@@ -72,7 +72,7 @@ fi
 # Verify what we just produced with a clean keyring.
 CHECKHOME="$(mktemp -d)"
 chmod 700 "$CHECKHOME"
-gpg --homedir "$CHECKHOME" --batch --quiet --import "$DIST_DIR/archpackages.asc"
+gpg --homedir "$CHECKHOME" --batch --quiet --import "$DIST_DIR/wazuh-agent-armhf.asc"
 gpg --homedir "$CHECKHOME" --batch --verify "$DIST_DIR/SHA256SUMS.sig" "$DIST_DIR/SHA256SUMS"
 for deb in "${debs[@]}"; do
   gpg --homedir "$CHECKHOME" --batch --verify "${deb}.sig" "$deb"
